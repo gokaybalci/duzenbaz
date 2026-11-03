@@ -101,7 +101,7 @@ export interface DutyPlace {
   count: number
 }
 
-export type DutyRole = 'duty' | 'admin' | 'dutyAdmin' | 'preschool' | 'none'
+export type DutyRole = 'duty' | 'admin' | 'dutyAdmin' | 'preschool' | 'specialEd' | 'none'
 
 export type DutyShift = 'morning' | 'afternoon'
 
@@ -124,6 +124,8 @@ export interface Duty {
   consecutive: Record<string, boolean>
   prefer: Record<string, boolean[]>
   fixed: Record<string, string>
+  // Free-text place for preschool / special education teachers, who stand duty there on all their days.
+  ownPlace: Record<string, string>
   shift: Record<string, DutyShift>
   log: string[]
   hoursWeight: number
@@ -183,7 +185,7 @@ export function emptyProject(): Project {
     useRooms: false,
     schoolType: '',
     doubleShift: false,
-    duty: { places: [], role: {}, days: {}, specials: [], month: '', assign: {}, locked: {}, manual: {}, consecutive: {}, prefer: {}, fixed: {}, shift: {}, log: [], hoursWeight: 0, admin: {}, hideAdmin: false },
+    duty: { places: [], role: {}, days: {}, specials: [], month: '', assign: {}, locked: {}, manual: {}, consecutive: {}, prefer: {}, fixed: {}, ownPlace: {}, shift: {}, log: [], hoursWeight: 0, admin: {}, hideAdmin: false },
   }
 }
 

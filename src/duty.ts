@@ -3,7 +3,7 @@ import { newId, parseCardId, type DutyRole, type DutyShift, type Project, type S
 import { loadOf } from './timetable'
 import { ref, S, type Cell, type Sheet } from './xlsx'
 
-export const DUTY_ROLES: [DutyRole, string][] = [['duty', 'On duty'], ['admin', 'Administrator'], ['dutyAdmin', 'Duty administrator'], ['preschool', 'Preschool'], ['none', 'No duty']]
+export const DUTY_ROLES: [DutyRole, string][] = [['duty', 'On duty'], ['admin', 'Administrator'], ['dutyAdmin', 'Duty administrator'], ['preschool', 'Preschool'], ['specialEd', 'Special education'], ['none', 'No duty']]
 
 export function schoolDays(p: Project): Map<string, boolean[]> {
   const D = p.days.length, P = p.periods.length
@@ -33,6 +33,20 @@ export const dutyDays = (p: Project, school = schoolDays(p)) =>
   new Map(p.teachers.map(t => { const base = p.duty.days[t.id] ?? school.get(t.id)!; return [t.id, WEEKDAYS.map((_, d) => !!base[d])] }))
 
 export const roleOf = (p: Project, id: string): DutyRole => p.duty.role[id] ?? 'duty'
+
+export const OWN_PLACE_ROLES: DutyRole[] = ['preschool', 'specialEd']
+
+// Teachers who stand duty at their own place every working day of the month; dates are merged into dd–dd.mm runs.
+export function ownPlaceDuties(p: Project, month: string, days = dutyDays(p)) {
+  const dates = monthDates(month).filter(d => !specialOn(p, d))
+  return p.teachers.filter(x => OWN_PLACE_ROLES.includes(roleOf(p, x.id))).map(x => {
+    const on = dates.filter(d => days.get(x.id)![weekdayOf(d)])
+    const runs: string[][] = []
+    for (const d of on) { const r = runs[runs.length - 1]; if (r && shiftDate(r[r.length - 1], 1) === d) r.push(d); else runs.push([d]) }
+    const dm = (d: string) => trDate(d).slice(0, 5)
+    return { id: x.id, name: x.name, role: roleOf(p, x.id), place: p.duty.ownPlace[x.id] ?? '', dates: runs.map(r => (r.length > 1 ? `${dm(r[0]).slice(0, 2)}–${dm(r[r.length - 1])}` : dm(r[0]))).join(', ') }
+  })
+}
 
 export const adminChoices = (p: Project) => p.teachers.filter(x => ['dutyAdmin', 'admin'].includes(roleOf(p, x.id)))
 export const showAdmin = (p: Project) => !p.duty.hideAdmin && p.teachers.some(x => roleOf(p, x.id) === 'dutyAdmin')
@@ -436,7 +450,7 @@ export function monthView(p: Project, month: string) {
   const dates = monthDates(month)
   const counts = dutyCounts(p, dates[dates.length - 1], dates[0])
   const duty = p.teachers.filter(t => roleOf(p, t.id) === 'duty')
-  const signers = p.teachers.filter(t => ['duty', 'preschool'].includes(roleOf(p, t.id)))
+  const signers = p.teachers.filter(t => ['duty', ...OWN_PLACE_ROLES].includes(roleOf(p, t.id)))
   const days = dutyDays(p), admin = showAdmin(p)
   const rows = dates.map(date => ({ date, weekday: weekdayOf(date), special: specialOn(p, date)?.name, row: p.duty.assign[date] ?? {}, admin: admin ? adminOf(p, date, days) : '' }))
   const totals = duty.map(t => counts.get(t.id)!.total)
@@ -460,6 +474,11 @@ export function buildSheet(p: Project, month: string, title: string): Sheet {
   for (const te of v.duty) {
     const c = v.counts.get(te.id)!, h = heat(c.total, v.min, v.max)
     rows.push([{ v: te.name, s: S.Cell }, ...places.map(pl => ({ v: c.places[pl.id] ?? 0, s: S.Center })), { v: c.total, s: h === 'low' ? S.Low : h === 'mid' ? S.Mid : S.High }])
+  }
+  const own = ownPlaceDuties(p, month)
+  if (own.length) {
+    rows.push([], [{ v: t('PRESCHOOL / SPECIAL EDUCATION DUTIES'), s: S.Title }], [{ v: t('Teacher'), s: S.Head }, { v: t('Duty place'), s: S.Head }, { v: t('Dates'), s: S.Head }])
+    for (const o of own) rows.push([{ v: o.name, s: S.Cell }, { v: o.place, s: S.Center }, { v: o.dates, s: S.Cell }])
   }
   rows.push([], [{ v: t('NOTIFIED TO'), s: S.Title }], [{ v: '#', s: S.Head }, { v: t('Teacher'), s: S.Head }, { v: t('Signature'), s: S.Head }])
   v.signers.forEach((te, i) => rows.push([{ v: i + 1, s: S.Center }, { v: te.name, s: S.Cell }, { v: '', s: S.Cell }]))

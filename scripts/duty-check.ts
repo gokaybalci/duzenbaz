@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { writeFileSync } from 'node:fs'
 import { demoProject } from '../src/demo'
-import { adminOf, logTotals, buildCsv, cancelDay, dutyCounts, logFill, replaceOnLeave, dutyDays, dutySlots, fitsSlot, substitute, dutyWeights, fillMonth, monthDates, monthView, schoolDays, shiftDate, uncoveredWeeks, weekdayOf } from '../src/duty'
+import { adminOf, logTotals, buildCsv, cancelDay, ownPlaceDuties, dutyCounts, logFill, replaceOnLeave, dutyDays, dutySlots, fitsSlot, substitute, dutyWeights, fillMonth, monthDates, monthView, schoolDays, shiftDate, uncoveredWeeks, weekdayOf } from '../src/duty'
 import { loadOf } from '../src/timetable'
 import { migrate, removeTeacher } from '../src/store'
 import { S, xlsx } from '../src/xlsx'
@@ -222,6 +222,16 @@ ad.duty.hideAdmin = true
 assert.ok(!monthView(ad, '2026-10').admin && !buildCsv(ad, '2026-10').includes('Nöbetçi İdareci'), 'and the setting hides it')
 removeTeacher(ad, a0.id)
 assert.ok(!Object.values(ad.duty.admin).includes(a0.id), 'a removed teacher is no longer an administrator')
+
+const op = migrate(demoProject({ classes: 4 }))
+const ot = op.teachers[0]
+op.duty.role[ot.id] = 'specialEd'
+op.duty.ownPlace[ot.id] = 'ÖZEL EĞİTİM SINIFI'
+op.duty.days[ot.id] = [true, true, false, false, true, false, false]
+op.duty.specials = [{ id: 'h', from: '2026-11-03', to: '2026-11-03', name: 'Tatil' }]
+assert.deepEqual(ownPlaceDuties(op, '2026-11'), [{ id: ot.id, name: ot.name, role: 'specialEd', place: 'ÖZEL EĞİTİM SINIFI', dates: '02.11, 06.11, 09–10.11, 13.11, 16–17.11, 20.11, 23–24.11, 27.11, 30.11' }], 'own-place dates skip special days and merge runs')
+op.duty.role[ot.id] = 'duty'
+assert.equal(ownPlaceDuties(op, '2026-11').length, 0, 'only preschool / special education teachers are listed')
 
 const file = xlsx({ name: 'Nöbet', cols: [20, 20], rows: [[{ v: 'Başlık', s: S.Title }], [{ v: 'Cumhuriyet Bayramı', s: S.Struck }, { v: 3, s: S.High }]], merges: ['A1:B1'] })
 writeFileSync(process.argv[2] ?? '/dev/null', file)

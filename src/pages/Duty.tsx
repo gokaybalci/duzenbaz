@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import {
   DUTY_ROLES, HOURS_WEIGHTS, adminChoices, MONTHS, MONTHS_ACC, allowsRun, cancelDay, logFill, logTotals, replaceOnLeave, DUTY_SHIFTS, fitsSlot, isDoubleShift, shiftDate, WEEKDAYS, WEEKDAYS_SHORT, buildCsv, buildSheet, currentMonth, dutyDays, dutySlots, fillMonth, hasPlan, heat, monthLabel, monthView,
-  roleOf, schoolDays, uncoveredWeeks, schoolYear, shiftMonth, trDate, validDate,
+  OWN_PLACE_ROLES, ownPlaceDuties, roleOf, schoolDays, uncoveredWeeks, schoolYear, shiftMonth, trDate, validDate,
 } from '../duty'
 import { Icon } from '../icons'
 import { PasteList } from './Entities'
@@ -98,6 +98,7 @@ export function DutyTeachersPage() {
   const [name, setName] = useState('')
   const [stats, setStats] = useState<string | null>(null)
   const [pasting, setPasting] = useState(false)
+  const hasOwn = p.teachers.some(x => OWN_PLACE_ROLES.includes(roleOf(p, x.id)))
   const remove = (id: string, n: string) => {
     const lessons = p.lessons.filter(l => l.teacherIds.includes(id)).length
     const duties = Object.values(p.duty.assign).reduce((a, row) => a + Object.values(row).filter(x => x === id).length, 0)
@@ -139,7 +140,7 @@ export function DutyTeachersPage() {
       {p.teachers.length > 0 && (
         <div className="card table-wrap">
           <table className="data tight">
-            <thead><tr><th>{t('Teacher')}</th><th>{t('Role')}</th>{WEEKDAYS_SHORT.map((d, i) => <th key={i} style={{ textAlign: 'center' }} title={WEEKDAYS[i]}>{d}</th>)}<th>{t('Duty preference')}</th>{isDoubleShift(p) && <th>{t('Shift')}</th>}{p.duty.places.length > 0 && <th>{t('Fixed place')}</th>}<th className="num">{t('Lesson hours')}</th><th style={{ textAlign: 'center' }}>{t('Back-to-back duty')}</th><th style={{ width: 40 }}></th></tr></thead>
+            <thead><tr><th>{t('Teacher')}</th><th>{t('Role')}</th>{WEEKDAYS_SHORT.map((d, i) => <th key={i} style={{ textAlign: 'center' }} title={WEEKDAYS[i]}>{d}</th>)}<th>{t('Duty preference')}</th>{isDoubleShift(p) && <th>{t('Shift')}</th>}{(p.duty.places.length > 0 || hasOwn) && <th>{t('Fixed place')}</th>}<th className="num">{t('Lesson hours')}</th><th style={{ textAlign: 'center' }}>{t('Back-to-back duty')}</th><th style={{ width: 40 }}></th></tr></thead>
             <tbody>
               {p.teachers.map(te => {
                 const role = roleOf(p, te.id), on = days.get(te.id)!, base = school.get(te.id)!
@@ -178,13 +179,16 @@ export function DutyTeachersPage() {
                         </select>
                       </td>
                     )}
-                    {p.duty.places.length > 0 && (
+                    {OWN_PLACE_ROLES.includes(role) ? (
+                      <td><input value={p.duty.ownPlace[te.id] ?? ''} placeholder={t('e.g. Preschool')} aria-label={t('Duty place')} style={{ width: 140 }}
+                        onChange={e => update(d => { d.duty.ownPlace[te.id] = e.target.value }, 'own.' + te.id)} /></td>
+                    ) : (p.duty.places.length > 0 || hasOwn) && (
                       <td>
-                        <select value={p.duty.places.some(x => x.id === p.duty.fixed[te.id]) ? p.duty.fixed[te.id] : ''} aria-label={t('Fixed place')}
+                        {p.duty.places.length > 0 && <select value={p.duty.places.some(x => x.id === p.duty.fixed[te.id]) ? p.duty.fixed[te.id] : ''} aria-label={t('Fixed place')}
                           onChange={e => update(d => { if (e.target.value) d.duty.fixed[te.id] = e.target.value; else delete d.duty.fixed[te.id] })}>
                           <option value="">—</option>
                           {p.duty.places.map(pl => <option key={pl.id} value={pl.id}>{pl.name}</option>)}
-                        </select>
+                        </select>}
                       </td>
                     )}
                     <td className="num">{loadOf(p, 'teacher', te.id) || ''}</td>
@@ -307,6 +311,25 @@ function Counters({ p, v, hl, onPick }: { p: Project; v: ReturnType<typeof month
             )
           })}
         </tbody>
+      </table>
+    </>
+  )
+}
+
+function OwnPlaces({ p, month }: { p: Project; month: string }) {
+  const own = ownPlaceDuties(p, month)
+  if (!own.length) return null
+  const role = (r: DutyRole) => t(DUTY_ROLES.find(x => x[0] === r)![1])
+  // A single teacher gets one labelled row instead of a titled table.
+  if (own.length === 1) return (
+    <table className="dt own"><tbody><tr><th>{role(own[0].role)}</th><td className="dd">{own[0].name}</td><td>{own[0].place}</td><td className="dd">{own[0].dates}</td></tr></tbody></table>
+  )
+  return (
+    <>
+      <h2 className="dt-title">{t('PRESCHOOL / SPECIAL EDUCATION DUTIES')}</h2>
+      <table className="dt own">
+        <thead><tr><th>{t('Teacher')}</th><th>{t('Role')}</th><th>{t('Duty place')}</th><th>{t('Dates')}</th></tr></thead>
+        <tbody>{own.map(o => <tr key={o.id}><td className="dd">{o.name}</td><td>{role(o.role)}</td><td>{o.place}</td><td className="dd">{o.dates}</td></tr>)}</tbody>
       </table>
     </>
   )
@@ -582,6 +605,7 @@ export function DutyPrintPage() {
             </tbody>
           </table>
           <Counters p={p} v={v} />
+          <OwnPlaces p={p} month={month} />
           <Signatures p={p} v={v} />
         </div></div>
       )}
