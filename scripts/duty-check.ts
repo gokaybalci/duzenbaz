@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { writeFileSync } from 'node:fs'
 import { demoProject } from '../src/demo'
-import { adminOf, logTotals, buildCsv, cancelDay, ownPlaceDuties, dutyCounts, logFill, replaceOnLeave, dutyDays, dutySlots, fitsSlot, substitute, dutyWeights, fillMonth, monthDates, monthView, schoolDays, shiftDate, uncoveredWeeks, weekdayOf } from '../src/duty'
+import { adminOf, ownPlaceRows, logTotals, buildCsv, cancelDay, dutyCounts, logFill, replaceOnLeave, dutyDays, dutySlots, fitsSlot, substitute, dutyWeights, fillMonth, monthDates, monthView, schoolDays, shiftDate, uncoveredWeeks, weekdayOf } from '../src/duty'
 import { loadOf } from '../src/timetable'
 import { migrate, removeTeacher } from '../src/store'
 import { S, xlsx } from '../src/xlsx'
@@ -229,9 +229,17 @@ op.duty.role[ot.id] = 'specialEd'
 op.duty.ownPlace[ot.id] = 'ÖZEL EĞİTİM SINIFI'
 op.duty.days[ot.id] = [true, true, false, false, true, false, false]
 op.duty.specials = [{ id: 'h', from: '2026-11-03', to: '2026-11-03', name: 'Tatil' }]
-assert.deepEqual(ownPlaceDuties(op, '2026-11'), [{ id: ot.id, name: ot.name, role: 'specialEd', place: 'ÖZEL EĞİTİM SINIFI', dates: '02.11, 06.11, 09–10.11, 13.11, 16–17.11, 20.11, 23–24.11, 27.11, 30.11' }], 'own-place dates skip special days and merge runs')
-op.duty.role[ot.id] = 'duty'
-assert.equal(ownPlaceDuties(op, '2026-11').length, 0, 'only preschool / special education teachers are listed')
+op.duty.leaves = [{ id: 'r', teacher: ot.id, kind: 'report', from: '2026-11-09', to: '2026-11-10' }, { id: 'i', teacher: ot.id, kind: 'leave', from: '2026-11-13', to: '' }]
+assert.deepEqual(ownPlaceRows(op, '2026-11'), [{ id: ot.id, name: ot.name, place: 'ÖZEL EĞİTİM SINIFI', days: 'Pazartesi, Salı, Cuma', leaves: ['RAPORLU: 09.11.2026 – 10.11.2026', 'İZİNLİ: 13.11.2026'] }], 'one row per teacher: place, days and this month\'s leave')
+op.duty.days[ot.id] = [true, true, true, true, true, false, false]
+op.duty.leaves.push({ id: 'x', teacher: ot.id, kind: 'leave', from: '2026-12-01', to: '' })
+assert.deepEqual(ownPlaceRows(op, '2026-11')[0].days, 'Her gün', 'a full week reads as every school day')
+assert.equal(ownPlaceRows(op, '2026-11')[0].leaves.length, 2, 'leave outside the month is left out')
+assert.ok(!buildCsv(op, '2026-11').includes('ÖZEL EĞİTİM SINIFI'), 'the roster itself gets no extra column')
+removeTeacher(op, ot.id)
+assert.equal(op.duty.leaves.length, 0, 'a removed teacher takes their leave days along')
+op.duty.role[op.teachers[0].id] = 'duty'
+assert.equal(ownPlaceRows(op, '2026-11').length, 0, 'only preschool / special education teachers are listed')
 
 const file = xlsx({ name: 'Nöbet', cols: [20, 20], rows: [[{ v: 'Başlık', s: S.Title }], [{ v: 'Cumhuriyet Bayramı', s: S.Struck }, { v: 3, s: S.High }]], merges: ['A1:B1'] })
 writeFileSync(process.argv[2] ?? '/dev/null', file)

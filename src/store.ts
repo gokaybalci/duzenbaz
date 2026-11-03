@@ -145,6 +145,7 @@ export function removeTeacher(d: Draft<Project>, id: string) {
   for (const [date, row] of Object.entries(d.duty.assign))
     for (const [key, t] of Object.entries(row)) if (t === id) { delete row[key]; delete d.duty.locked[`${date}|${key}`] }
   for (const [date, t] of Object.entries(d.duty.admin)) if (t === id) delete d.duty.admin[date]
+  d.duty.leaves = d.duty.leaves.filter(l => l.teacher !== id)
 }
 
 export function prunePlacements(d: Draft<Project>) {

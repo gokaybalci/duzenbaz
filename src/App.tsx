@@ -3,7 +3,7 @@ import { Icon, type IconName } from './icons'
 import { demoProject, demoTeacherRange } from './demo'
 import { DAY_NAMES, setLang, t, useLang } from './i18n'
 import { addMandatorySubjects, emptyProject, fileName, SCHOOL_TYPES, type Project, type SchoolType } from './model'
-import { DutyPlacesPage, DutyPlanPage, DutyPrintPage, DutySpecialsPage, DutyTeachersPage } from './pages/Duty'
+import { DutyLeavesPage, DutyPlacesPage, DutyPlanPage, DutyPrintPage, DutySpecialsPage, DutyTeachersPage } from './pages/Duty'
 import { EntitiesPage, type EntityKey } from './pages/Entities'
 import { GeneratePage } from './pages/Generate'
 import { LessonsPage } from './pages/Lessons'
@@ -22,7 +22,7 @@ import { setNavigator } from './nav'
 import { download, Menu, Modal, PageTitle, toast, ToastHost } from './ui'
 
 type Page = 'start' | 'school' | EntityKey | 'lessons' | 'generate' | 'timetable' | 'print' | DutyPage
-type DutyPage = 'duty-teachers' | 'duty-places' | 'duty-specials' | 'duty-plan' | 'duty-print'
+type DutyPage = 'duty-teachers' | 'duty-places' | 'duty-specials' | 'duty-leaves' | 'duty-plan' | 'duty-print'
 
 const NAV: [Page, IconName, string, string][] = [
   ['start', 'home', 'Start', ''],
@@ -41,6 +41,7 @@ const DUTY_NAV: [DutyPage, IconName, string, string][] = [
   ['duty-teachers', 'teacher', 'Teachers', 'Setup'],
   ['duty-places', 'door', 'Duty places', 'Setup'],
   ['duty-specials', 'calendar', 'Special days', 'Setup'],
+  ['duty-leaves', 'file', 'Sick leave & leave', 'Setup'],
   ['duty-plan', 'zap', 'Distribute duties', 'Scheduling'],
   ['duty-print', 'printer', 'Print & share', 'Output'],
 ]
@@ -79,7 +80,7 @@ export default function App() {
 
   const counts: Partial<Record<Page, number>> = {
     subjects: p.subjects.length, teachers: p.teachers.length, rooms: p.rooms.length, classes: p.classes.length, lessons: p.lessons.length,
-    'duty-teachers': p.teachers.length, 'duty-places': p.duty.places.length, 'duty-specials': p.duty.specials.length,
+    'duty-teachers': p.teachers.length, 'duty-places': p.duty.places.length, 'duty-specials': p.duty.specials.length, 'duty-leaves': p.duty.leaves.length,
   }
 
   const open = async (f: { name: string; path?: string | null; arrayBuffer(): Promise<ArrayBuffer> }) => {
@@ -165,6 +166,7 @@ export default function App() {
           {page === 'duty-teachers' && <DutyTeachersPage />}
           {page === 'duty-places' && <DutyPlacesPage />}
           {page === 'duty-specials' && <DutySpecialsPage />}
+          {page === 'duty-leaves' && <DutyLeavesPage />}
           {page === 'duty-plan' && <DutyPlanPage />}
           {page === 'duty-print' && <DutyPrintPage />}
         </main>

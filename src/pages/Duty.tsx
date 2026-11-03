@@ -1,12 +1,12 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import {
   DUTY_ROLES, HOURS_WEIGHTS, adminChoices, MONTHS, MONTHS_ACC, allowsRun, cancelDay, logFill, logTotals, replaceOnLeave, DUTY_SHIFTS, fitsSlot, isDoubleShift, shiftDate, WEEKDAYS, WEEKDAYS_SHORT, buildCsv, buildSheet, currentMonth, dutyDays, dutySlots, fillMonth, hasPlan, heat, monthLabel, monthView,
-  OWN_PLACE_ROLES, ownPlaceDuties, roleOf, schoolDays, uncoveredWeeks, schoolYear, shiftMonth, trDate, validDate,
+  LEAVE_KINDS, OWN_PLACE_ROLES, ownPlaceRows, roleOf, schoolDays, uncoveredWeeks, schoolYear, shiftMonth, trDate, validDate,
 } from '../duty'
 import { Icon } from '../icons'
 import { PasteList } from './Entities'
 import { getLang, t } from '../i18n'
-import { colorVars, fileName, newId, pickColor, upperName, type DutyRole, type DutyShift, type Project } from '../model'
+import { colorVars, fileName, newId, pickColor, upperName, type DutyRole, type DutyShift, type LeaveDay, type Project } from '../model'
 import { native } from '../native'
 import { removeTeacher, update, useProject } from '../store'
 import { navigate } from '../nav'
@@ -293,6 +293,59 @@ export function DutySpecialsPage() {
   )
 }
 
+export function DutyLeavesPage() {
+  const p = useProject()
+  const own = p.teachers.filter(x => OWN_PLACE_ROLES.includes(roleOf(p, x.id)))
+  const [f, setF] = useState({ teacher: '', kind: 'report' as LeaveDay['kind'], from: '', to: '' })
+  const teacher = own.some(x => x.id === f.teacher) ? f.teacher : own[0]?.id ?? ''
+  const ok = teacher && validDate(f.from) && (!f.to || f.to >= f.from)
+  const add = () => {
+    if (!ok) return
+    update(d => { d.duty.leaves.push({ id: newId('r'), teacher, kind: f.kind, from: f.from, to: f.to }) })
+    setF(x => ({ ...x, from: '', to: '' }))
+  }
+  const names = new Map(p.teachers.map(x => [x.id, x.name]))
+  const list = [...p.duty.leaves].sort((a, b) => a.from.localeCompare(b.from))
+  return (
+    <div className="stack" style={{ gap: 16 }}>
+      <div className="page-head"><PageTitle title={t('Sick leave & leave')} count={list.length} sub={t('Sick leave and leave days of preschool and special education teachers. They are shown in their own table under the duty roster.')} /></div>
+      {!own.length ? <div className="card"><Empty icon="teacher" action={<button className="btn primary" onClick={() => navigate('duty-teachers')}>{t('Go to Teachers')} <Icon n="right" /></button>}>{t('No teacher has the role Preschool or Special education.')}</Empty></div> : (
+        <div className="card pad stack">
+          <div className="row" style={{ alignItems: 'end' }}>
+            <label className="field">{t('Teacher')}
+              <select value={teacher} onChange={e => setF({ ...f, teacher: e.target.value })}>{own.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+            </label>
+            <label className="field">{t('Type')}
+              <select value={f.kind} onChange={e => setF({ ...f, kind: e.target.value as LeaveDay['kind'] })}>{LEAVE_KINDS.map(([k, l]) => <option key={k} value={k}>{t(l)}</option>)}</select>
+            </label>
+            <label className="field">{t('From')}<DateInput value={f.from} onChange={v => setF(x => ({ ...x, from: v }))} /></label>
+            <label className="field">{t('To (optional)')}<DateInput value={f.to} onChange={v => setF(x => ({ ...x, to: v }))} /></label>
+            <button className="btn primary" disabled={!ok} onClick={add}>+ {t('Add')}</button>
+          </div>
+        </div>
+      )}
+      {list.length > 0 && (
+        <div className="card table-wrap">
+          <table className="data">
+            <thead><tr><th>{t('Teacher')}</th><th>{t('Type')}</th><th>{t('From')}</th><th>{t('To')}</th><th style={{ width: 40 }}></th></tr></thead>
+            <tbody>
+              {list.map(l => (
+                <tr key={l.id}>
+                  <td>{names.get(l.teacher)}</td>
+                  <td>{t(LEAVE_KINDS.find(k => k[0] === l.kind)![1])}</td>
+                  <td>{trDate(l.from)}</td>
+                  <td>{l.to && l.to !== l.from ? trDate(l.to) : ''}</td>
+                  <td><button className="btn ghost small danger" title={t('Delete')} onClick={() => update(d => { d.duty.leaves = d.duty.leaves.filter(x => x.id !== l.id) })}><Icon n="trash" /></button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  )
+}
+
 function Counters({ p, v, hl, onPick }: { p: Project; v: ReturnType<typeof monthView>; hl?: string; onPick?: (id: string) => void }) {
   return (
     <>
@@ -317,19 +370,21 @@ function Counters({ p, v, hl, onPick }: { p: Project; v: ReturnType<typeof month
 }
 
 function OwnPlaces({ p, month }: { p: Project; month: string }) {
-  const own = ownPlaceDuties(p, month)
+  const own = ownPlaceRows(p, month)
   if (!own.length) return null
-  const role = (r: DutyRole) => t(DUTY_ROLES.find(x => x[0] === r)![1])
-  // A single teacher gets one labelled row instead of a titled table.
-  if (own.length === 1) return (
-    <table className="dt own"><tbody><tr><th>{role(own[0].role)}</th><td className="dd">{own[0].name}</td><td>{own[0].place}</td><td className="dd">{own[0].dates}</td></tr></tbody></table>
-  )
   return (
     <>
-      <h2 className="dt-title">{t('PRESCHOOL / SPECIAL EDUCATION DUTIES')}</h2>
-      <table className="dt own">
-        <thead><tr><th>{t('Teacher')}</th><th>{t('Role')}</th><th>{t('Duty place')}</th><th>{t('Dates')}</th></tr></thead>
-        <tbody>{own.map(o => <tr key={o.id}><td className="dd">{o.name}</td><td>{role(o.role)}</td><td>{o.place}</td><td className="dd">{o.dates}</td></tr>)}</tbody>
+      <h2 className="dt-title">{t('PRESCHOOL / SPECIAL EDUCATION')}</h2>
+      <table className="dt">
+        <thead><tr><th>{t('Teacher')}</th><th>{t('Duty place')}</th><th>{t('Duty days')}</th><th>{t('Sick leave / leave')}</th></tr></thead>
+        <tbody>
+          {own.map(o => (
+            <tr key={o.id}>
+              <td className="dd">{o.name}</td><td>{o.place}</td><td>{o.days}</td>
+              <td className={o.leaves.length ? 'dd leave' : undefined}>{o.leaves.length ? o.leaves.map(l => <div key={l}>{l}</div>) : '—'}</td>
+            </tr>
+          ))}
+        </tbody>
       </table>
     </>
   )
@@ -571,6 +626,7 @@ export function DutyPrintPage() {
   const ready = slots.length > 0 && v.duty.length > 0 && hasPlan(p, month)
   const days = dutyDays(p)
   const rows = v.rows.filter(d => d.special || Object.keys(d.row).length || v.duty.some(x => days.get(x.id)![d.weekday]))
+  const cols = slots.length + (v.admin ? 1 : 0)
   return (
     <div className="stack" style={{ gap: 16 }}>
       <div className="page-head no-print">
@@ -594,18 +650,18 @@ export function DutyPrintPage() {
             <tbody>
               {rows.map((d, i) => (
                 <Fragment key={d.date}>
-                  {i > 0 && d.weekday <= rows[i - 1].weekday && <tr className="wk-gap"><td colSpan={1 + slots.length + (v.admin ? 1 : 0)} /></tr>}
+                  {i > 0 && d.weekday <= rows[i - 1].weekday && <tr className="wk-gap"><td colSpan={1 + cols} /></tr>}
                   <tr>
                     <td className="dd">{trDate(d.date)} <span>{WEEKDAYS[d.weekday]}</span></td>
-                    {d.special && !Object.keys(d.row).length ? <td colSpan={slots.length + (v.admin ? 1 : 0)} className="sp"><s>{d.special}</s></td>
+                    {d.special && !Object.keys(d.row).length ? <td colSpan={cols} className="sp"><s>{d.special}</s></td>
                       : <>{slots.map(s => <td key={s.key}>{teacher.get(d.row[s.key]) ?? ''}</td>)}{v.admin && <td>{teacher.get(d.admin) ?? ''}</td>}</>}
                   </tr>
                 </Fragment>
               ))}
             </tbody>
           </table>
-          <Counters p={p} v={v} />
           <OwnPlaces p={p} month={month} />
+          <Counters p={p} v={v} />
           <Signatures p={p} v={v} />
         </div></div>
       )}
