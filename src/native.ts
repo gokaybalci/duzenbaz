@@ -16,6 +16,7 @@ export const native = inTauri ? {
   getSaveDir: () => invoke<string | null>('get_save_dir'),
   chooseSaveDir: () => invoke<string | null>('choose_save_dir'),
   saveExport: (name: string, data: Uint8Array, ext: 'html' | 'csv' | 'xlsx' | 'zip') => invoke<string | null>('save_export', { name, data: Array.from(data), ext }),
+  savePdf: (name: string, landscape: boolean) => invoke<string | null>('save_pdf', { name, landscape }),
   startupFile: async () => toFile(await invoke('startup_file')),
   cpuCount: () => invoke<number>('cpu_count'),
   openRepo: () => invoke<void>('open_repo'),

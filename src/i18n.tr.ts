@@ -347,6 +347,12 @@ export const tr: Record<string, string> = {
   'Remove from timetable': 'Programdan kaldır',
 
   'Print / Save as PDF': 'Yazdır / PDF kaydet',
+  'Print': 'Yazdır',
+  'Save PDF': 'PDF kaydet',
+  'Page orientation': 'Sayfa yönü',
+  'Portrait': 'Dikey',
+  'Landscape': 'Yatay',
+  'Each timetable is printed on its own page.': 'Her program ayrı sayfaya basılır.',
   'Download HTML': 'HTML indir',
   'Excel (CSV)': 'Excel (CSV)',
   'Class timetables': 'Sınıf programları',

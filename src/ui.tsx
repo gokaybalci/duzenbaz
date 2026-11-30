@@ -161,6 +161,35 @@ export function ChipSelect<T extends { id: string; name: string; color?: string 
   )
 }
 
+export function PdfSave({ id, name, disabled, landscape }: { id: string; name: string; disabled: boolean; landscape: boolean }) {
+  const key = `duzenbaz.pdf.${id}`
+  const [wide, setWide] = useState(() => {
+    try { const v = localStorage.getItem(key); return v ? v === 'l' : landscape } catch { return landscape }
+  })
+  if (!native) return null
+  const pick = (v: string) => {
+    setWide(v === 'l')
+    try { localStorage.setItem(key, v) } catch {}
+  }
+  return (
+    <>
+      <select value={wide ? 'l' : 'p'} onChange={e => pick(e.target.value)} aria-label={t('Page orientation')} style={{ width: 'auto' }}>
+        <option value="p">{t('Portrait')}</option>
+        <option value="l">{t('Landscape')}</option>
+      </select>
+      <button className="btn" disabled={disabled} onClick={() => savePdf(name, wide)}><Icon n="download" /> {t('Save PDF')}</button>
+    </>
+  )
+}
+
+async function savePdf(name: string, landscape: boolean) {
+  if (!native) return window.print()
+  try {
+    const saved = await native.savePdf(name, landscape)
+    if (saved) toast(t('Saved {name}', { name: saved }))
+  } catch (e) { toast(String(e)) }
+}
+
 export async function download(name: string, data: BlobPart, type: string) {
   const ext = name.split('.').pop()?.toLowerCase()
   if (native && (ext === 'html' || ext === 'csv' || ext === 'xlsx' || ext === 'zip')) {

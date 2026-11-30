@@ -10,7 +10,7 @@ import { colorVars, fileName, newId, pickColor, upperName, type DutyRole, type D
 import { native } from '../native'
 import { removeTeacher, update, useProject } from '../store'
 import { navigate } from '../nav'
-import { download, Empty, Menu, Modal, PageTitle, toast } from '../ui'
+import { download, Empty, PdfSave, Menu, Modal, PageTitle, toast } from '../ui'
 import { loadOf } from '../timetable'
 import { xlsx } from '../xlsx'
 
@@ -634,7 +634,8 @@ export function DutyPrintPage() {
         <MonthPicker month={month} />
       </div>
       <div className="card pad row no-print">
-        <button className="btn primary" disabled={!ready} onClick={() => window.print()}><Icon n="printer" /> {t('Print / Save as PDF')}</button>
+        <button className="btn primary" disabled={!ready} onClick={() => window.print()}><Icon n="printer" /> {native ? t('Print') : t('Print / Save as PDF')}</button>
+        <PdfSave id="duty" name={fileBase(p, month) + '.pdf'} disabled={!ready} landscape={false} />
         <button className="btn" disabled={!ready} onClick={() => download(fileBase(p, month) + '.xlsx', xlsx(buildSheet(p, month, title)), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')}>
           <Icon n="download" /> {native ? t('Save Excel') : t('Download Excel')}
         </button>

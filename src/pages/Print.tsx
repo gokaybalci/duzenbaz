@@ -6,7 +6,7 @@ import { useProject } from '../store'
 import { buildIndex, classLabel, entitiesOf, names, type Kind } from '../timetable'
 import { native } from '../native'
 import { navigate } from '../nav'
-import { download, Empty, PageTitle } from '../ui'
+import { download, Empty, PdfSave, PageTitle } from '../ui'
 import { DailySheet, defaultSheetOptions, EntitySheet, MasterSheet, SHEET_CSS, type SheetOptions } from './Sheets'
 
 type What = 'class' | 'teacher' | 'room' | 'master-class' | 'master-teacher' | 'daily-class' | 'daily-teacher'
@@ -80,7 +80,8 @@ export function PrintPage() {
     <div className="stack" style={{ gap: 16 }}>
       <div className="page-head no-print">
         <PageTitle title={t('Print & share')} sub={t('Class, teacher and overview timetables')} />
-        <button className="btn primary" disabled={!placed} onClick={() => window.print()}><Icon n="printer" /> {t('Print / Save as PDF')}</button>
+        <button className="btn primary" disabled={!placed} onClick={() => window.print()}><Icon n="printer" /> {native ? t('Print') : t('Print / Save as PDF')}</button>
+        <PdfSave id="timetable" name={`${fileName(p)}_${FILE_SUFFIX[what]}.pdf`} disabled={!placed} landscape />
         <button className="btn" disabled={!placed} onClick={() => download(`${fileName(p)}_${FILE_SUFFIX[what]}.html`, html(), 'text/html')}><Icon n="download" /> {native ? t('Save HTML') : t('Download HTML')}</button>
         <button className="btn" disabled={!placed} onClick={() => download(`${fileName(p)}_${FILE_SUFFIX[kind]}.csv`, csv(p, kind), 'text/csv')}><Icon n="download" /> {t('Excel (CSV)')}</button>
       </div>
@@ -114,7 +115,7 @@ export function PrintPage() {
             })}
           </div>
         )}
-        <div className="hint">{t('Tip: in the print dialog choose "Save as PDF" to get a PDF file. Each timetable is printed on its own page.')}</div>
+        <div className="hint">{native ? t('Each timetable is printed on its own page.') : t('Tip: in the print dialog choose "Save as PDF" to get a PDF file. Each timetable is printed on its own page.')}</div>
       </div>
 
       {!placed ? <div className="card"><Empty icon="printer" action={<button className="btn primary" onClick={() => navigate('generate')}>{t('Go to Generate')} <Icon n="right" /></button>}>{t('Generate a timetable first.')}</Empty></div> : (

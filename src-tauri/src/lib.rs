@@ -211,6 +211,92 @@ async fn save_export(app: tauri::AppHandle, name: String, data: Vec<u8>, ext: St
     }
 }
 
+// Renders the current page with its print CSS straight to a PDF the user named, skipping the print dialog.
+#[tauri::command]
+async fn save_pdf(app: tauri::AppHandle, webview: tauri::Webview, name: String, landscape: bool) -> Result<Option<String>, String> {
+    let mut dlg = app.dialog().file().add_filter("PDF", &["pdf"]).set_file_name(&name);
+    if let Some(d) = documents_dir(&app) {
+        dlg = dlg.set_directory(d);
+    }
+    let Some(fp) = dlg.blocking_save_file() else { return Ok(None) };
+    let mut path = fp.into_path().map_err(|e| e.to_string())?;
+    if !has_ext(&path, &["pdf"]) {
+        path.set_extension("pdf");
+    }
+    let (tx, rx) = std::sync::mpsc::channel::<Result<(), String>>();
+    let target = path.clone();
+    webview.with_webview(move |wv| print_to_pdf(wv, &target, landscape, tx)).map_err(|e| e.to_string())?;
+    rx.recv().map_err(|e| e.to_string())??;
+    Ok(Some(file_name(&path)))
+}
+
+// A4; margins match @page { margin: 8mm }.
+#[cfg(target_os = "linux")]
+fn print_to_pdf(wv: tauri::webview::PlatformWebview, path: &Path, landscape: bool, tx: std::sync::mpsc::Sender<Result<(), String>>) {
+    use webkit2gtk::PrintOperationExt;
+    let settings = gtk::PrintSettings::new();
+    settings.set_printer("Print to File");
+    settings.set(gtk::PRINT_SETTINGS_OUTPUT_FILE_FORMAT, Some("pdf"));
+    let uri = match gtk::glib::filename_to_uri(path, None) {
+        Ok(u) => u,
+        Err(e) => return drop(tx.send(Err(e.to_string()))),
+    };
+    settings.set(gtk::PRINT_SETTINGS_OUTPUT_URI, Some(&uri));
+    let page = gtk::PageSetup::new();
+    page.set_paper_size(&gtk::PaperSize::new(Some(&gtk::PAPER_NAME_A4)));
+    page.set_orientation(if landscape { gtk::PageOrientation::Landscape } else { gtk::PageOrientation::Portrait });
+    page.set_top_margin(8.0, gtk::Unit::Mm);
+    page.set_bottom_margin(8.0, gtk::Unit::Mm);
+    page.set_left_margin(8.0, gtk::Unit::Mm);
+    page.set_right_margin(8.0, gtk::Unit::Mm);
+    let op = webkit2gtk::PrintOperation::new(&wv.inner());
+    op.set_print_settings(&settings);
+    op.set_page_setup(&page);
+    let failed = tx.clone();
+    op.connect_failed(move |_, e| drop(failed.send(Err(e.to_string()))));
+    // "finished" also fires after "failed"; the receiver only reads the first message.
+    op.connect_finished(move |_| drop(tx.send(Ok(()))));
+    op.print();
+}
+
+#[cfg(windows)]
+fn print_to_pdf(wv: tauri::webview::PlatformWebview, path: &Path, landscape: bool, tx: std::sync::mpsc::Sender<Result<(), String>>) {
+    use webview2_com::Microsoft::Web::WebView2::Win32::*;
+    use windows::core::{Interface, HSTRING};
+    let run = || -> windows::core::Result<()> {
+        unsafe {
+            let web: ICoreWebView2_7 = wv.controller().CoreWebView2()?.cast()?;
+            let env: ICoreWebView2Environment6 = wv.environment().cast()?;
+            let s = env.CreatePrintSettings()?;
+            s.SetOrientation(if landscape { COREWEBVIEW2_PRINT_ORIENTATION_LANDSCAPE } else { COREWEBVIEW2_PRINT_ORIENTATION_PORTRAIT })?;
+            s.SetPageWidth(8.27)?;
+            s.SetPageHeight(11.69)?;
+            let m = 8.0 / 25.4;
+            s.SetMarginTop(m)?;
+            s.SetMarginBottom(m)?;
+            s.SetMarginLeft(m)?;
+            s.SetMarginRight(m)?;
+            s.SetShouldPrintBackgrounds(true)?;
+            s.SetShouldPrintHeaderAndFooter(false)?;
+            let done = tx.clone();
+            let handler = webview2_com::PrintToPdfCompletedHandler::create(Box::new(move |hr, ok| {
+                let r = hr.map_err(|e| e.to_string()).and_then(|_| if ok { Ok(()) } else { Err("PDF could not be written".into()) });
+                let _ = done.send(r);
+                Ok(())
+            }));
+            web.PrintToPdf(&HSTRING::from(path.as_os_str()), &s, &handler)
+        }
+    };
+    if let Err(e) = run() {
+        let _ = tx.send(Err(e.to_string()));
+    }
+}
+
+#[cfg(not(any(target_os = "linux", windows)))]
+fn print_to_pdf(_: tauri::webview::PlatformWebview, _: &Path, _: bool, tx: std::sync::mpsc::Sender<Result<(), String>>) {
+    let _ = tx.send(Err("PDF export is not supported on this platform".into()));
+}
+
 // Fixed URL so the webview cannot ask us to open anything else.
 #[tauri::command]
 fn open_repo() -> Result<(), String> {
@@ -253,7 +339,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(CurrentFile::default())
-        .invoke_handler(tauri::generate_handler![open_project, save_project, forget_project_path, restore_project_path, get_save_dir, choose_save_dir, save_export, startup_file, cpu_count, open_repo])
+        .invoke_handler(tauri::generate_handler![open_project, save_project, forget_project_path, restore_project_path, get_save_dir, choose_save_dir, save_export, save_pdf, startup_file, cpu_count, open_repo])
         .run(tauri::generate_context!())
         .expect("error while running Düzenbaz");
 }
