@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import {
-  DUTY_ROLES, HOURS_WEIGHTS, adminChoices, MONTHS, MONTHS_ACC, allowsRun, cancelDay, logFill, logTotals, replaceOnLeave, DUTY_SHIFTS, fitsSlot, isDoubleShift, shiftDate, WEEKDAYS, WEEKDAYS_SHORT, buildCsv, buildSheet, currentMonth, dutyDays, dutySlots, fillMonth, hasPlan, heat, monthLabel, monthView,
+  DUTY_ROLES, HOURS_WEIGHTS, adminChoices, MONTHS, MONTHS_ACC, allowsRun, cancelDay, logFill, logTotals, replaceOnLeave, DUTY_SHIFTS, fitsSlot, isDoubleShift, shiftDate, weekdayOf, WEEKDAYS, WEEKDAYS_SHORT, buildCsv, buildSheet, currentMonth, dutyDays, dutySlots, fillMonth, hasPlan, heat, monthLabel, monthView,
   LEAVE_KINDS, OWN_PLACE_ROLES, ownPlaceRows, roleOf, schoolDays, uncoveredWeeks, schoolYear, shiftMonth, trDate, validDate,
 } from '../duty'
 import { Icon } from '../icons'
@@ -459,6 +459,9 @@ export function DutyPlanPage() {
     const a = swapFrom!
     setSwapFrom(null)
     if (a.date === date && a.key === key) return
+    const x = p.duty.assign[a.date]?.[a.key], y = p.duty.assign[date]?.[key]
+    const ok = (tid: string | undefined, dt: string, k: string) => !tid || (days.get(tid)?.[weekdayOf(dt)] && fitsSlot(p, tid, k))
+    if (!ok(x, date, key) || !ok(y, a.date, a.key)) { toast(t('This teacher cannot stand duty there that day')); return }
     update(d => {
       const ra = (d.duty.assign[a.date] ??= {}), rb = (d.duty.assign[date] ??= {})
       const x = ra[a.key], y = rb[key]

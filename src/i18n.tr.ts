@@ -396,6 +396,7 @@ export const tr: Record<string, string> = {
   'Swap with another cell': 'Başka hücreyle takas et',
   'Swap here': 'Buraya takas et',
   'Duties swapped': 'Nöbetler takas edildi',
+  'This teacher cannot stand duty there that day': 'Bu öğretmen o gün orada nöbet tutamaz',
   'No free teacher for this cell': 'Bu nöbete yazılabilecek boş öğretmen yok',
   '{name} takes the duty': 'Nöbeti {name} tutacak',
   '{name} is on leave: give it to the teacher with the fewest duties': '{name} raporlu/izinli: en az nöbeti olana ver',

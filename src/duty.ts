@@ -181,7 +181,11 @@ export function fillMonth(p: Project, month: string) {
   const rows = new Map<string, Record<string, string>>()
   for (const date of dates) {
     const old = p.duty.assign[date] ?? {}, row: Record<string, string> = {}
-    for (const s of slots) if (!free(date, s.key) && old[s.key]) row[s.key] = old[s.key]
+    for (const s of slots) if (!free(date, s.key) && old[s.key]) {
+      // A lock made before the teacher's duty days changed no longer holds.
+      if (days.get(old[s.key])?.[weekdayOf(date)]) row[s.key] = old[s.key]
+      else delete p.duty.locked[`${date}|${s.key}`]
+    }
     rows.set(date, row)
   }
   const rowOf = (date: string) => rows.get(date) ?? p.duty.assign[date] ?? {}
