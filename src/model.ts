@@ -80,6 +80,8 @@ export interface Project {
   school: { name: string; year: string; principal: string; vice: string }
   days: string[]
   periods: Period[]
+  // Per-day period times, parallel to days. [] or a missing entry means the day uses the shared periods times.
+  dayTimes: string[][]
   avail: Grid
   subjects: Subject[]
   teachers: Teacher[]
@@ -158,6 +160,17 @@ export const newId = (prefix = '') =>
 
 export const fullGrid = (days: number, periods: number) => '1'.repeat(days * periods)
 
+// Lesson hours in a day = up to its last open period. Closing the trailing periods shortens only that day.
+export const dayPeriods = (p: Pick<Project, 'avail' | 'periods'>, day: number) => {
+  const P = p.periods.length
+  let n = 0
+  for (let j = 0; j < P; j++) if (p.avail[day * P + j] !== '0') n = j + 1
+  return n
+}
+
+export const periodTime = (p: Pick<Project, 'dayTimes' | 'periods'>, day: number, i: number) =>
+  p.dayTimes[day]?.[i] || p.periods[i]?.time || ''
+
 export function resizeGrid(g: Grid, oldD: number, oldP: number, d: number, p: number): Grid {
   let out = ''
   for (let i = 0; i < d; i++)
@@ -182,6 +195,7 @@ export function emptyProject(): Project {
     school: { name: '', year: '', principal: '', vice: '' },
     days,
     periods: times.map((t, i) => ({ label: String(i + 1), time: t })),
+    dayTimes: days.map(() => []),
     avail: fullGrid(days.length, times.length),
     subjects: [],
     teachers: [],

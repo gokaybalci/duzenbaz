@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { produce, type Draft } from 'immer'
-import { emptyProject, resizeGrid, syncClassGroups, upperName, type Project } from './model'
+import { dayPeriods, emptyProject, resizeGrid, syncClassGroups, upperName, type Project } from './model'
 import { native } from './native'
 
 const KEY = 'duzenbaz.project.v1'
@@ -22,6 +22,7 @@ export function migrate(p: Partial<Project>): Project {
   const S = out.days.length * out.periods.length
   const fix = (g: string) => (g && g.length === S ? g : '1'.repeat(S))
   out.avail = fix(out.avail)
+  out.dayTimes = out.days.map((_, i) => out.dayTimes?.[i] ?? [])
   for (const list of [out.subjects, out.teachers, out.rooms, out.classes]) for (const e of list) e.avail = fix(e.avail)
   for (const c of out.classes) c.groups ??= []
   for (const r of out.rooms) r.capacity ??= 1
@@ -130,6 +131,33 @@ export function setTimeShape(days: string[], periods: Project['periods']) {
     }
     d.days = days
     d.periods = periods
+    d.dayTimes = days.map((_, i) => d.dayTimes[i] ?? [])
+  })
+}
+
+// Opens or closes the school-wide slots from period n on, for one day only.
+export function setDayPeriods(day: number, n: number) {
+  update(d => {
+    const P = d.periods.length, cur = dayPeriods(d, day)
+    const a = d.avail.split('')
+    for (let j = 0; j < P; j++) {
+      if (j >= n) a[day * P + j] = '0'
+      else if (j >= cur) a[day * P + j] = '1'
+    }
+    d.avail = a.join('')
+  })
+}
+
+// Replaces a day's whole time list; [] goes back to the shared times.
+export function setDayTimes(day: number, times: string[]) {
+  update(d => { d.dayTimes[day] = times })
+}
+
+export function setDayTime(day: number, i: number, time: string) {
+  update(d => {
+    const cur = d.dayTimes[day]?.length ? [...d.dayTimes[day]] : d.periods.map(x => x.time)
+    cur[i] = time
+    d.dayTimes[day] = cur
   })
 }
 
