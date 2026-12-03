@@ -158,14 +158,6 @@ export const newId = (prefix = '') =>
 
 export const fullGrid = (days: number, periods: number) => '1'.repeat(days * periods)
 
-// Lesson hours in a day = up to its last open period. Days can differ: closing the trailing periods shortens that day.
-export const dayPeriods = (p: Pick<Project, 'avail' | 'periods'>, day: number) => {
-  const P = p.periods.length
-  let n = 0
-  for (let j = 0; j < P; j++) if (p.avail[day * P + j] !== '0') n = j + 1
-  return n
-}
-
 export function resizeGrid(g: Grid, oldD: number, oldP: number, d: number, p: number): Grid {
   let out = ''
   for (let i = 0; i < d; i++)

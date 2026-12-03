@@ -159,7 +159,6 @@ export const tr: Record<string, string> = {
   'Remove last day': 'Son günü kaldır',
   'Use default day names': 'Varsayılan gün adlarını kullan',
   'Periods (lesson hours per day)': 'Günlük ders saatleri',
-  'Lesson hours per day. Periods beyond a day\'s count are closed for that day only.': 'Her günün ders saati sayısı. Bir günün sayısından sonraki saatler yalnızca o gün kapatılır.',
   'Label': 'Etiket',
   'Time': 'Saat aralığı',
   'Add period': 'Ders saati ekle',
