@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { produce, type Draft } from 'immer'
-import { emptyProject, resizeGrid, syncClassGroups, upperName, type Project } from './model'
+import { dayPeriods, emptyProject, resizeGrid, syncClassGroups, upperName, type Project } from './model'
 import { native } from './native'
 
 const KEY = 'duzenbaz.project.v1'
@@ -130,6 +130,19 @@ export function setTimeShape(days: string[], periods: Project['periods']) {
     }
     d.days = days
     d.periods = periods
+  })
+}
+
+// Opens or closes the school-wide slots from period n on, for one day only.
+export function setDayPeriods(day: number, n: number) {
+  update(d => {
+    const P = d.periods.length, cur = dayPeriods(d, day)
+    const a = d.avail.split('')
+    for (let j = 0; j < P; j++) {
+      if (j >= n) a[day * P + j] = '0'
+      else if (j >= cur) a[day * P + j] = '1'
+    }
+    d.avail = a.join('')
   })
 }
 

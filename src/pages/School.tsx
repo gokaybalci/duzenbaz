@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { Icon } from '../icons'
 import { DAY_NAMES, t, useLang } from '../i18n'
-import { addMandatorySubjects, SCHOOL_TYPES, type Period, type SchoolType } from '../model'
-import { setTimeShape, update, useProject } from '../store'
+import { addMandatorySubjects, dayPeriods, SCHOOL_TYPES, type Period, type SchoolType } from '../model'
+import { setDayPeriods, setTimeShape, update, useProject } from '../store'
 import { AvailabilityEditor, PageTitle, toast } from '../ui'
 
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -93,6 +93,15 @@ export function SchoolPage() {
               ))}
             </tbody>
           </table>
+          <div className="row">
+            {p.days.map((day, i) => (
+              <label key={i} className="field">{day}
+                <input type="number" min={1} max={p.periods.length} value={dayPeriods(p, i)} style={{ width: 70 }}
+                  onChange={e => setDayPeriods(i, Math.min(p.periods.length, Math.max(1, Math.round(+e.target.value) || 1)))} />
+              </label>
+            ))}
+          </div>
+          <p className="hint" style={{ margin: 0 }}>{t('Lesson hours per day. Periods beyond a day\'s count are closed for that day only.')}</p>
           <div className="row">
             <button className="btn small" disabled={p.periods.length >= 16} onClick={() => setPeriods([...p.periods, { label: String(p.periods.length + 1), time: '' }])}>+ {t('Add period')}</button>
             <button className="btn small" disabled={p.periods.length <= 1} onClick={() => setPeriods(p.periods.slice(0, -1))}><Icon n="minus" /> {t('Remove last period')}</button>
