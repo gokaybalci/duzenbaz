@@ -171,11 +171,14 @@ export const dayPeriods = (p: Pick<Project, 'avail' | 'periods'>, day: number) =
 export const periodTime = (p: Pick<Project, 'dayTimes' | 'periods'>, day: number, i: number) =>
   p.dayTimes[day]?.[i] || p.periods[i]?.time || ''
 
-// "Gün: saat" for each day whose time for this period differs from the shared one, e.g. "Cuma: 13:30-14:00".
+const DAY_SHORT: Record<string, string> = { Pazartesi: 'Pzt', Salı: 'Sal', Çarşamba: 'Çar', Perşembe: 'Per', Cuma: 'Cum', Cumartesi: 'Cmt', Pazar: 'Paz' }
+const dayShort = (d: string) => DAY_SHORT[d] ?? d.slice(0, 3)
+
+// "Gün: saat" for each day whose time for this period differs from the shared one, e.g. "Cum: 13:30-14:00".
 export const periodNotes = (p: Pick<Project, 'dayTimes' | 'periods' | 'days'>, i: number) =>
   p.days.flatMap((d, di) => {
     const t = periodTime(p, di, i)
-    return t !== (p.periods[i]?.time ?? '') ? [`${d}: ${t}`] : []
+    return t !== (p.periods[i]?.time ?? '') ? [`${dayShort(d)}: ${t}`] : []
   })
 
 export function resizeGrid(g: Grid, oldD: number, oldP: number, d: number, p: number): Grid {
