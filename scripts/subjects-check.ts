@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { addMandatorySubjects, emptyProject, fileName, fillTeachers, importStudents, MANDATORY_SUBJECTS, parseStudents } from '../src/model'
+import { addMandatorySubjects, emptyProject, fileName, fillTeachers, importStudents, MANDATORY_SUBJECTS, parseStudents, periodNotes } from '../src/model'
 import { demoProject } from '../src/demo'
 import { migrate } from '../src/store'
 import { buildSheet, fillMonth } from '../src/duty'
@@ -79,5 +79,12 @@ assert.deepEqual(importStudents(im, '9/A\t1\tAli\n10-B\t2\tCan\n3\tDeniz\n9-A\t1
 assert.deepEqual(im.classes.map(c => [c.name, c.students?.map(s => s.name)]), [['9-A', ['ALİ']], ['10-B', ['CAN']]], 'known classes are matched, new ones created')
 assert.deepEqual(importStudents(im, '4\tEce', 'a'), { added: 1, skipped: 0 })
 assert.equal(im.classes[0].students!.at(-1)!.name, 'ECE', 'inside a class window rows without a class go to that class')
+
+// per-day time notes: only for days where the period is open
+const pt = emptyProject(), PT = pt.periods.length
+pt.dayTimes[4] = pt.periods.map(() => '09:00-09:40')
+pt.avail = pt.avail.slice(0, 4 * PT) + '1'.repeat(6) + '0'.repeat(PT - 6)
+assert.deepEqual(periodNotes(pt, 0), ['Cum: 09:00-09:40'])
+assert.deepEqual(periodNotes(pt, 6), [], 'Friday ends after period 6, so period 7 has no Friday note')
 
 console.log('subjects-check ok')
