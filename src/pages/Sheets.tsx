@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { t } from '../i18n'
-import { colorVars, lessonHours, type Project } from '../model'
+import { colorVars, lessonHours, periodNotes, periodTime, type Project } from '../model'
 import { cardLines, classLabel, entitiesOf, type CellCard, type Kind, type Names, type TTIndex } from '../timetable'
 
 export const SHEET_CSS = `
@@ -113,7 +113,7 @@ export function EntitySheet({ p, idx, n, kind, id, o }: { p: Project; idx: TTInd
         <tbody>
           {p.periods.map((per, pi) => (
             <tr key={pi}>
-              <th className="ph">{per.label}<small>{per.time}</small></th>
+              <th className="ph">{per.label}<small>{per.time}</small>{periodNotes(p, pi).map(n => <small key={n}>({n})</small>)}</th>
               {p.days.map((_, di) => {
                 const s = di * P + pi
                 if (span[s] === 0) return null
@@ -197,7 +197,7 @@ export function DailySheet({ p, idx, n, kind, day, o }: { p: Project; idx: TTInd
     <div className={`ts ${o.colored ? 'colored' : ''}`}>
       <Head p={p} title={t('Daily plan') + ' · ' + (kind === 'class' ? t('Classes') : kind === 'teacher' ? t('Teachers') : t('Rooms'))} name={p.days[day]} />
       <table className="ds">
-        <thead><tr><th className="rh"></th>{p.periods.map((per, i) => <th key={i}>{per.label}<br /><small style={{ fontWeight: 400 }}>{per.time}</small></th>)}</tr></thead>
+        <thead><tr><th className="rh"></th>{p.periods.map((per, i) => <th key={i}>{per.label}<br /><small style={{ fontWeight: 400 }}>{periodTime(p, day, i)}</small></th>)}</tr></thead>
         <tbody>
           {ents.map(e => {
             const grid = idx.grids[kind].get(e.id)!

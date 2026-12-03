@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Icon } from '../icons'
 import { t } from '../i18n'
-import { colorVars, lessonHours, parseCardId, type Project } from '../model'
+import { colorVars, lessonHours, parseCardId, periodNotes, type Project } from '../model'
 import { lessonOf, moveCard, setLocked, slotStatuses, swapCards, unplaceCard, type SlotStatus } from '../placement'
 import { undo, update, useProject } from '../store'
 import { buildIndex, cardLines, classLabel, entitiesOf, names, type CellCard, type Kind, type Names, type TTIndex } from '../timetable'
@@ -226,7 +226,7 @@ function Grid({ p, idx, n, kind, id, statuses, dragId, over, selected, startDrag
       <tbody>
         {p.periods.map((per, pi) => (
           <tr key={pi}>
-            <th className="ph">{per.label}<small>{per.time}</small></th>
+            <th className="ph">{per.label}<small>{per.time}</small>{periodNotes(p, pi).map(n => <small key={n}>({n})</small>)}</th>
             {p.days.map((_, di) => {
               const s = di * P + pi
               const cards = grid[s]
