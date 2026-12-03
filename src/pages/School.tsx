@@ -19,23 +19,29 @@ export function SchoolPage() {
   const p = useProject()
   const lang = useLang()
   const [gen, setGen] = useState({ start: '08:30', len: 40, brk: 10, lunchAfter: 5, lunch: 40 })
-  const [picked, setPicked] = useState(0)
+  // -1 = all days (the shared times); a day index edits that day's own times.
+  const [picked, setPicked] = useState(-1)
   const sel = Math.min(picked, p.days.length - 1)
-  const selHours = dayPeriods(p, sel)
+  const all = sel < 0
+  const selHours = all ? p.periods.length : dayPeriods(p, sel)
 
   const setDays = (days: string[]) => setTimeShape(days, p.periods)
   const setPeriods = (periods: Period[]) => setTimeShape(p.days, periods)
+  const setTime = (i: number, time: string) =>
+    all ? setPeriods(p.periods.map((x, j) => (j === i ? { ...x, time } : x))) : setDayTime(sel, i, time)
 
-  // Builds this day's own times from its start; the lesson count stays as it is.
-  const generateDayTimes = () => {
+  // Builds the shared or the picked day's times from its start; the lesson count stays as it is.
+  const generateTimes = () => {
     let m = toMin(gen.start)
-    setDayTimes(sel, p.periods.map((_, i) => {
+    const times = p.periods.map((_, i) => {
       const s = m
       m += gen.len
       const time = `${fmt(s)}-${fmt(m)}`
       m += i + 1 === gen.lunchAfter ? gen.lunch : gen.brk
       return time
-    }))
+    })
+    if (all) setPeriods(p.periods.map((per, i) => ({ ...per, time: times[i] })))
+    else setDayTimes(sel, times)
   }
 
   return (
@@ -87,16 +93,17 @@ export function SchoolPage() {
           <h3>{t('Periods (lesson hours per day)')}</h3>
           <p className="hint" style={{ margin: 0 }}>{t('Pick a day to give it its own lesson count and times.')}</p>
           <div className="row">
+            <button className={`btn small ${all ? '' : 'ghost'}`} onClick={() => setPicked(-1)}>{t('All days')}</button>
             {p.days.map((day, i) => (
               <button key={i} className={`btn small ${i === sel ? '' : 'ghost'}`} onClick={() => setPicked(i)}>{day}</button>
             ))}
           </div>
-          <div className="row" style={{ alignItems: 'end' }}>
+          {!all && <div className="row" style={{ alignItems: 'end' }}>
             <label className="field">{t('Lesson hours')}
               <input type="number" min={1} max={p.periods.length} value={selHours} style={{ width: 70 }}
                 onChange={e => setDayPeriods(sel, Math.min(p.periods.length, Math.max(1, Math.round(+e.target.value) || 1)))} />
             </label>
-          </div>
+          </div>}
           <table className="data">
             <thead><tr><th>#</th><th>{t('Label')}</th><th>{t('Time')}</th></tr></thead>
             <tbody>
@@ -104,7 +111,7 @@ export function SchoolPage() {
                 <tr key={i} style={{ opacity: i < selHours ? 1 : 0.45 }}>
                   <td style={{ width: 30 }}>{i + 1}</td>
                   <td><input value={per.label} onChange={e => setPeriods(p.periods.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} /></td>
-                  <td><input value={periodTime(p, sel, i)} placeholder="08:30-09:10" onChange={e => setDayTime(sel, i, e.target.value)} /></td>
+                  <td><input value={all ? per.time : periodTime(p, sel, i)} placeholder="08:30-09:10" onChange={e => setTime(i, e.target.value)} /></td>
                 </tr>
               ))}
             </tbody>
@@ -112,17 +119,17 @@ export function SchoolPage() {
           <div className="row">
             <button className="btn small" disabled={p.periods.length >= 16} onClick={() => setPeriods([...p.periods, { label: String(p.periods.length + 1), time: '' }])}>+ {t('Add period')}</button>
             <button className="btn small" disabled={p.periods.length <= 1} onClick={() => setPeriods(p.periods.slice(0, -1))}><Icon n="minus" /> {t('Remove last period')}</button>
-            <button className="btn small ghost" disabled={!p.dayTimes[sel]?.length} onClick={() => setDayTimes(sel, [])}>{t('Use shared times for this day')}</button>
+            {!all && <button className="btn small ghost" disabled={!p.dayTimes[sel]?.length} onClick={() => setDayTimes(sel, [])}>{t('Use shared times for this day')}</button>}
           </div>
           <details>
-            <summary className="hint" style={{ cursor: 'pointer' }}>{t('Generate times for this day')}</summary>
+            <summary className="hint" style={{ cursor: 'pointer' }}>{t(all ? 'Generate times automatically' : 'Generate times for this day')}</summary>
             <div className="row" style={{ marginTop: 8, alignItems: 'end' }}>
               <label className="field">{t('First lesson starts')}<input value={gen.start} style={{ width: 80 }} onChange={e => setGen({ ...gen, start: e.target.value })} /></label>
               <label className="field">{t('Lesson (min)')}<input type="number" value={gen.len} onChange={e => setGen({ ...gen, len: +e.target.value })} style={{ width: 70 }} /></label>
               <label className="field">{t('Break (min)')}<input type="number" value={gen.brk} onChange={e => setGen({ ...gen, brk: +e.target.value })} style={{ width: 70 }} /></label>
               <label className="field">{t('Lunch after period')}<input type="number" value={gen.lunchAfter} onChange={e => setGen({ ...gen, lunchAfter: +e.target.value })} style={{ width: 70 }} /></label>
               <label className="field">{t('Lunch (min)')}<input type="number" value={gen.lunch} onChange={e => setGen({ ...gen, lunch: +e.target.value })} style={{ width: 70 }} /></label>
-              <button className="btn" onClick={generateDayTimes}>{t('Apply')}</button>
+              <button className="btn" onClick={generateTimes}>{t('Apply')}</button>
             </div>
           </details>
         </div>

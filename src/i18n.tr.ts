@@ -160,6 +160,7 @@ export const tr: Record<string, string> = {
   'Use default day names': 'Varsayılan gün adlarını kullan',
   'Periods (lesson hours per day)': 'Günlük ders saatleri',
   'Pick a day to give it its own lesson count and times.': 'Bir gün seçin; o güne özel ders sayısı ve saatleri verin.',
+  'All days': 'Tüm günler',
   'Use shared times for this day': 'Bu gün için ortak saatleri kullan',
   'Generate times for this day': 'Bu gün için saatleri oluştur',
   'Label': 'Etiket',
