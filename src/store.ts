@@ -27,6 +27,7 @@ export function migrate(p: Partial<Project>): Project {
   for (const c of out.classes) c.groups ??= []
   for (const r of out.rooms) r.capacity ??= 1
   for (const t of out.teachers) { t.maxPerDay ??= 0; t.maxGapsPerDay ??= -1 }
+  out.lessons = out.lessons.filter(l => l && Array.isArray(l.split) && Array.isArray(l.classes) && Array.isArray(l.teacherIds))
   for (const l of out.lessons) { l.link ??= ''; l.sameDayOk ??= false; l.roomIds ??= [] }
   out.placements ??= {}
   out.duty = { ...base.duty, ...p.duty }
@@ -55,6 +56,12 @@ function emit() {
     else localStorage.removeItem(PATH_KEY)
   } catch {}
   listeners.forEach(l => l())
+}
+
+// Last resort for a working copy the UI cannot render: forgets it and the file link, then the page reloads empty.
+export function resetWorkingCopy() {
+  try { for (const k of [KEY, SAVED_KEY, PATH_KEY]) localStorage.removeItem(k) } catch {}
+  native?.forgetProjectPath()
 }
 
 export const getProject = () => state
@@ -127,11 +134,11 @@ export function setTimeShape(days: string[], periods: Project['periods']) {
       const rs = (g: string) => resizeGrid(g, oD, oP, nD, nP)
       d.avail = rs(d.avail)
       for (const list of [d.subjects, d.teachers, d.rooms, d.classes]) for (const e of list) e.avail = rs(e.avail)
-      for (const [k, pl] of Object.entries(d.placements)) if (pl.day >= nD || pl.period >= nP) delete d.placements[k]
     }
     d.days = days
     d.periods = periods
     d.dayTimes = days.map((_, i) => d.dayTimes[i] ?? [])
+    prunePlacements(d)
   })
 }
 
@@ -176,11 +183,13 @@ export function removeTeacher(d: Draft<Project>, id: string) {
   d.duty.leaves = d.duty.leaves.filter(l => l.teacher !== id)
 }
 
+// Drops positions whose lesson or block is gone, or whose block no longer fits inside the day (a locked one would otherwise survive Generate).
 export function prunePlacements(d: Draft<Project>) {
   const lessons = new Map(d.lessons.map(l => [l.id, l]))
-  for (const k of Object.keys(d.placements)) {
+  for (const [k, pl] of Object.entries(d.placements)) {
     const i = k.lastIndexOf('#')
     const l = lessons.get(k.slice(0, i))
-    if (!l || Number(k.slice(i + 1)) >= l.split.length) delete d.placements[k]
+    const len = l?.split[Number(k.slice(i + 1))]
+    if (!len || pl.day >= d.days.length || pl.period + len > d.periods.length) delete d.placements[k]
   }
 }

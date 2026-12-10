@@ -13,7 +13,7 @@ run() {
 }
 
 [[ -d node_modules ]] || npm ci --no-audit --no-fund
-# check before building; set -e stops on the first failure (check:dprg needs the samples in /ssdy/rea/dagit)
+# check before building; set -e stops on the first failure
 npm run -s typecheck
 npm run -s lint
 for c in duty subjects solver dprg zip; do npm run -s check:$c; done

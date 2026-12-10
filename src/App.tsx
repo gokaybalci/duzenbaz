@@ -90,13 +90,13 @@ export default function App() {
       const proj: Project = dprg ? await readDprg(buf) : JSON.parse(new TextDecoder().decode(buf))
       if (!proj.days || !proj.lessons) throw new Error(t('Not a timetable project file'))
       replaceProject(proj)
+      await native?.adoptOpened()
       setFilePath(f.path ?? null)
       if (!dprg) markSaved(getProject()) // an imported Dağıtmatik file is saved as a new .duzenbaz
       toast(t('Opened {name}', { name: f.name }))
       setPage(Object.keys(proj.placements ?? {}).length ? 'timetable' : 'lessons')
       setDprgNote(dprg)
     } catch (e) {
-      setFilePath(null) // the native side already switched to the file that failed to open
       alert(t('Could not open the file') + ':\n' + (e instanceof Error ? e.message : String(e)))
     }
   }

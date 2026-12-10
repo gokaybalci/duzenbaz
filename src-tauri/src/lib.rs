@@ -10,6 +10,10 @@ use tauri_plugin_dialog::DialogExt;
 #[derive(Default)]
 struct CurrentFile(Mutex<Option<PathBuf>>);
 
+// The project file the webview was handed but has not parsed yet; only `adopt_opened` turns it into the current file.
+#[derive(Default)]
+struct Pending(Mutex<Option<PathBuf>>);
+
 #[derive(Serialize)]
 struct OpenedFile {
     name: String,
@@ -68,23 +72,28 @@ fn save_dir(app: &tauri::AppHandle) -> Option<PathBuf> {
         .or_else(|| documents_dir(app).map(|d| d.join("Düzenbaz")))
 }
 
+// The webview only names the file; the folder is always ours, so it can never steer a write elsewhere.
 fn free_name(dir: &Path, suggested: &str) -> PathBuf {
-    let first = dir.join(suggested);
+    let stem = Path::new(suggested)
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| "ders_programi".into());
+    let first = dir.join(format!("{stem}.duzenbaz"));
     if !first.exists() {
         return first;
     }
-    let stem = Path::new(suggested).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
     (2..)
         .map(|n| dir.join(format!("{stem} ({n}).duzenbaz")))
         .find(|p| !p.exists())
         .unwrap()
 }
 
-fn read_project(app: &tauri::AppHandle, path: PathBuf, cur: &CurrentFile) -> Result<OpenedFile, String> {
+fn read_project(path: PathBuf, pending: &Pending) -> Result<OpenedFile, String> {
     let data = fs::read(&path).map_err(|e| e.to_string())?;
     let name = file_name(&path);
     let path = has_ext(&path, &["duzenbaz"]).then_some(path);
-    set_current(app, cur, path.clone());
+    *pending.0.lock().unwrap() = path.clone();
     Ok(OpenedFile { name, data, path: path.map(|p| p.to_string_lossy().into_owned()) })
 }
 
@@ -106,7 +115,7 @@ fn documents_dir(app: &tauri::AppHandle) -> Option<PathBuf> {
 }
 
 #[tauri::command]
-async fn open_project(app: tauri::AppHandle, cur: State<'_, CurrentFile>) -> Result<Option<OpenedFile>, String> {
+async fn open_project(app: tauri::AppHandle, pending: State<'_, Pending>) -> Result<Option<OpenedFile>, String> {
     let mut dlg = app.dialog().file().add_filter("Düzenbaz", &PROJECT_EXTS);
     if let Some(d) = save_dir(&app).filter(|d| d.is_dir()).or_else(|| documents_dir(&app)) {
         dlg = dlg.set_directory(d);
@@ -114,7 +123,7 @@ async fn open_project(app: tauri::AppHandle, cur: State<'_, CurrentFile>) -> Res
     match dlg.blocking_pick_file() {
         Some(fp) => {
             let path = fp.into_path().map_err(|e| e.to_string())?;
-            read_project(&app, path, &cur).map(Some)
+            read_project(path, &pending).map(Some)
         }
         None => Ok(None),
     }
@@ -155,6 +164,13 @@ async fn save_project(
     let full = path.to_string_lossy().into_owned();
     set_current(&app, &cur, Some(path));
     Ok(Some(full))
+}
+
+// Called once the webview has parsed what open_project/startup_file returned; a file that failed to parse never becomes current.
+#[tauri::command]
+fn adopt_opened(app: tauri::AppHandle, cur: State<'_, CurrentFile>, pending: State<'_, Pending>) {
+    let path = pending.0.lock().unwrap().take();
+    set_current(&app, &cur, path);
 }
 
 #[tauri::command]
@@ -329,9 +345,9 @@ fn cpu_count() -> usize {
 }
 
 #[tauri::command]
-fn startup_file(app: tauri::AppHandle, cur: State<'_, CurrentFile>) -> Option<OpenedFile> {
+fn startup_file(pending: State<'_, Pending>) -> Option<OpenedFile> {
     let path = std::env::args_os().skip(1).map(PathBuf::from).find(|p| has_ext(p, &PROJECT_EXTS) && p.is_file())?;
-    read_project(&app, path, &cur).ok()
+    read_project(path, &pending).ok()
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -339,7 +355,8 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(CurrentFile::default())
-        .invoke_handler(tauri::generate_handler![open_project, save_project, forget_project_path, restore_project_path, get_save_dir, choose_save_dir, save_export, save_pdf, startup_file, cpu_count, open_repo])
+        .manage(Pending::default())
+        .invoke_handler(tauri::generate_handler![open_project, save_project, adopt_opened, forget_project_path, restore_project_path, get_save_dir, choose_save_dir, save_export, save_pdf, startup_file, cpu_count, open_repo])
         .run(tauri::generate_context!())
         .expect("error while running Düzenbaz");
 }

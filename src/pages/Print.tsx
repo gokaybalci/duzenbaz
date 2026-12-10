@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { Icon } from '../icons'
 import { getLang, t } from '../i18n'
-import { fileName, type Project } from '../model'
+import { csvSafe, fileName, type Project } from '../model'
 import { useProject } from '../store'
 import { buildIndex, classLabel, entitiesOf, names, type Kind } from '../timetable'
 import { native } from '../native'
@@ -41,7 +41,7 @@ ${SHEET_CSS}
 function csv(p: Project, kind: Kind) {
   const idx = buildIndex(p), n = names(p)
   const sep = getLang() === 'tr' ? ';' : ','
-  const q = (s: string) => (/[",;\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s)
+  const q = (s: string) => { s = csvSafe(s); return /[",;\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s }
   const header = ['', ...p.days.flatMap(d => p.periods.map(per => `${d} ${per.label}`))]
   const rows = entitiesOf(p, kind).map(e => [e.name, ...idx.grids[kind].get(e.id)!.map(cards => cards.map(c => {
     const sub = n.subject.get(c.lesson.subjectId)?.name ?? ''

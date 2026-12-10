@@ -363,6 +363,9 @@ export function addMandatorySubjects(p: Project, type: SchoolType): number {
   return missing.length
 }
 
+// A leading = + - @ would run as a formula when a CSV is opened in Excel.
+export const csvSafe = (s: string) => (/^[=+\-@]/.test(s) ? "'" + s : s)
+
 export const upperName = (s: string) => s.toLocaleUpperCase('tr')
 
 export const fileName = (p: Project, fallback = 'ders_programi') => p.school.name.replace(/[^\p{L}\p{N}]+/gu, '_').replace(/^_+|_+$/g, '') || fallback

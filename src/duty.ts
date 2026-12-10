@@ -1,5 +1,5 @@
 import { t } from './i18n'
-import { newId, parseCardId, type DutyRole, type LeaveDay, type DutyShift, type Project, type SpecialDay } from './model'
+import { csvSafe, newId, parseCardId, type DutyRole, type LeaveDay, type DutyShift, type Project, type SpecialDay } from './model'
 import { loadOf } from './timetable'
 import { ref, S, type Cell, type Sheet } from './xlsx'
 
@@ -37,8 +37,6 @@ export const roleOf = (p: Project, id: string): DutyRole => p.duty.role[id] ?? '
 export const OWN_PLACE_ROLES: DutyRole[] = ['preschool', 'specialEd']
 
 export const LEAVE_KINDS: [LeaveDay['kind'], string][] = [['report', 'ON SICK LEAVE'], ['leave', 'ON LEAVE']]
-export const leaveOn = (p: Project, id: string, date: string) =>
-  p.duty.leaves.find(l => l.teacher === id && validDate(l.from) && l.from <= date && date <= (validDate(l.to) && l.to >= l.from ? l.to : l.from))
 
 // Preschool / special education teachers stand duty at their own place on all their days; the printout lists them under the roster.
 export function ownPlaceRows(p: Project, month: string, days = dutyDays(p)) {
@@ -502,7 +500,7 @@ export function buildSheet(p: Project, month: string, title: string): Sheet {
 export function buildCsv(p: Project, month: string): string {
   const places = p.duty.places, slots = dutySlots(p), teacher = new Map(p.teachers.map(x => [x.id, x.name]))
   const v = monthView(p, month)
-  const q = (s: string | number) => `"${String(s).replace(/"/g, '""')}"`
+  const q = (s: string | number) => `"${csvSafe(String(s)).replace(/"/g, '""')}"`
   const lines = [[t('Date'), t('Day'), ...slots.map(s => s.name), ...(v.admin ? [t('Duty administrator')] : [])].map(q).join(';')]
   for (const d of v.rows) {
     const closed = d.special && !Object.keys(d.row).length

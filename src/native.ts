@@ -11,6 +11,7 @@ const toFile = (f: { name: string; data: number[]; path: string | null } | null)
 export const native = inTauri ? {
   openProject: async () => toFile(await invoke('open_project')),
   saveProject: (json: string, saveAs: boolean, suggested: string) => invoke<string | null>('save_project', { json, saveAs, suggested }),
+  adoptOpened: () => invoke<void>('adopt_opened'),
   forgetProjectPath: () => invoke<void>('forget_project_path'),
   restoreProjectPath: (path: string | null) => invoke<void>('restore_project_path', { path }),
   getSaveDir: () => invoke<string | null>('get_save_dir'),

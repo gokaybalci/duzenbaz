@@ -3,7 +3,8 @@ import { demoProject } from '../src/demo'
 import { cardId, isGroupLesson, removeStudent, setStudentTeacher, classCells, emptyProject, fullGrid, newId, type Project, type SchoolClass } from '../src/model'
 import { evaluate, solve, Solver } from '../src/solver/engine'
 import { buildIndex } from '../src/timetable'
-import { removeTeacher } from '../src/store'
+import { migrate, prunePlacements, removeTeacher } from '../src/store'
+import { produce } from 'immer'
 
 const p = demoProject({ classes: 12 })
 const r = solve(p, { timeLimitMs: 3000, seed: 1, keepPlacements: false })
@@ -125,4 +126,14 @@ removeTeacher(del, g.teachers[1].id)
 assert.ok(del.lessons.every(l => l.teacherIds.length) && !dk.groups.some(x => x.teacherId === g.teachers[1].id), 'a deleted teacher takes their group lessons with them')
 assert.ok(!evaluate(del).issues.some(i => i.kind === 'underload' && i.who.includes('·')), 'no empty teacher group is reported')
 assert.ok(isGroupLesson(g, piano[0]) && !isGroupLesson(g, g.lessons[0]), 'group lessons are told apart from whole-class lessons')
+// A locked block that no longer fits its day is dropped, so Generate cannot bring it back as a ghost.
+const fit = demoProject({ classes: 2 })
+const fl = fit.lessons[0]
+fl.split = [1]
+fit.placements = { [cardId(fl.id, 0)]: { day: 0, period: fit.periods.length - 1, locked: true } }
+assert.equal(Object.keys(produce(fit, d => { prunePlacements(d) }).placements).length, 1, 'a block that fits stays')
+const longer = produce(fit, d => { d.lessons[0].split = [2]; prunePlacements(d) })
+assert.equal(Object.keys(longer.placements).length, 0, 'a locked block that no longer fits the day is dropped')
+// A project file whose lessons miss their arrays loads without them instead of crashing the pages.
+assert.equal(migrate({ days: ['A'], lessons: [{ id: 'x' }] } as never).lessons.length, 0, 'lessons without split/classes/teacherIds are dropped on load')
 console.log('solver-check ok')

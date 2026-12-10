@@ -16,7 +16,8 @@
     "check:dprg": "tsx scripts/dprg-check.ts",
     "check:zip": "tsx scripts/zip-check.ts",
     "typecheck": "tsc -p tsconfig.app.json --noEmit",
-    "desktop:dev": "tauri dev"
+    "desktop:dev": "tauri dev",
+    "test": "npm run typecheck && npm run lint && npm run check:duty && npm run check:subjects && npm run check:solver && npm run check:dprg && npm run check:zip"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.12.3",
