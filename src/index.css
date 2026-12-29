@@ -289,7 +289,8 @@ table.data .num { text-align: right; font-variant-numeric: tabular-nums; }
 
 @media print {
   .dt th, .dt td { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  @page { margin: 8mm; }
+  /* An author margin box makes Chromium drop its own header/footer, including the tauri.localhost URL. */
+  @page { margin: 8mm; @bottom-right { content: counter(page) " / " counter(pages); font-size: 9px; color: #444; } }
   body, :root { background: #fff !important; }
   :root { zoom: 1 !important; }
   .no-print, .sidebar, .topbar { display: none !important; }

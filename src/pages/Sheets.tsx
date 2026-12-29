@@ -20,6 +20,7 @@ export const SHEET_CSS = `
 .ts .tts td .g + .g { border-top: 1px dashed #999; margin-top: 2px; padding-top: 2px; }
 .ts.colored .tts td.f { background: var(--cbg); }
 .ts .foot { display: flex; gap: 24px; margin-top: 10px; font-size: 12px; justify-content: space-between; align-items: flex-start; }
+.ts .lls { display: flex; gap: 12px; align-items: flex-start; }
 .ts table.ll { border-collapse: collapse; font-size: 11.5px; }
 .ts table.ll th, .ts table.ll td { border: 1px solid #999; padding: 2px 8px; text-align: left; }
 .ts table.ll th { background: #eef0f3; }
@@ -50,9 +51,10 @@ export interface SheetOptions {
   colored: boolean
   lessonList: boolean
   signature: boolean
+  appTitle: boolean
 }
 
-export const defaultSheetOptions: SheetOptions = { short: false, showTeachers: true, showRooms: true, colored: true, lessonList: true, signature: false }
+export const defaultSheetOptions: SheetOptions = { short: false, showTeachers: true, showRooms: true, colored: true, lessonList: true, signature: false, appTitle: true }
 
 const KIND_TITLE: Record<Kind, string> = { class: 'Class timetable', teacher: 'Teacher timetable', room: 'Room timetable' }
 
@@ -105,6 +107,9 @@ export function EntitySheet({ p, idx, n, kind, id, o }: { p: Project; idx: TTInd
     }
   const lessons = p.lessons.filter(l => kind === 'class' ? l.classes.some(c => c.classId === id) : kind === 'teacher' ? l.teacherIds.includes(id) : l.roomIds.includes(id))
   const total = lessons.reduce((a, l) => a + lessonHours(l), 0)
+  // Two side-by-side halves keep a full class list from spilling onto a second A4 page.
+  const half = Math.ceil(lessons.length / 2)
+  const parts = lessons.length > 6 ? [lessons.slice(0, half), lessons.slice(half)] : [lessons]
   return (
     <div className={`ts ${o.colored ? 'colored' : ''}`}>
       <Head p={p} title={t(KIND_TITLE[kind])} name={ent.name} />
@@ -132,19 +137,23 @@ export function EntitySheet({ p, idx, n, kind, id, o }: { p: Project; idx: TTInd
       </table>
       <div className="foot">
         {o.lessonList ? (
-          <table className="ll">
-            <thead><tr><th>{t('Subject')}</th><th>{kind === 'class' ? t('Teacher') : t('Class')}</th><th>{t('Hours')}</th></tr></thead>
-            <tbody>
-              {lessons.map(l => (
-                <tr key={l.id}>
-                  <td>{n.subject.get(l.subjectId)?.name}</td>
-                  <td>{kind === 'class' ? l.teacherIds.map(x => n.teacher.get(x)?.name).join(', ') : l.classes.map(c => classLabel(n, c, false)).join(', ')}</td>
-                  <td style={{ textAlign: 'right' }}>{lessonHours(l)}</td>
-                </tr>
-              ))}
-              <tr><th colSpan={2}>{t('Total')}</th><th style={{ textAlign: 'right' }}>{total}</th></tr>
-            </tbody>
-          </table>
+          <div className="lls">
+            {parts.map((rows, i) => (
+              <table className="ll" key={i}>
+                <thead><tr><th>{t('Subject')}</th><th>{kind === 'class' ? t('Teacher') : t('Class')}</th><th>{t('Hours')}</th></tr></thead>
+                <tbody>
+                  {rows.map(l => (
+                    <tr key={l.id}>
+                      <td>{n.subject.get(l.subjectId)?.name}</td>
+                      <td>{kind === 'class' ? l.teacherIds.map(x => n.teacher.get(x)?.name).join(', ') : l.classes.map(c => classLabel(n, c, false)).join(', ')}</td>
+                      <td style={{ textAlign: 'right' }}>{lessonHours(l)}</td>
+                    </tr>
+                  ))}
+                  {i === parts.length - 1 && <tr><th colSpan={2}>{t('Total')}</th><th style={{ textAlign: 'right' }}>{total}</th></tr>}
+                </tbody>
+              </table>
+            ))}
+          </div>
         ) : <div>{t('Total')}: <b>{total}</b> {t('hours/week')}</div>}
         {o.signature && <div className="sign"><div>{p.school.principal}<br />{t('Principal')}</div></div>}
       </div>

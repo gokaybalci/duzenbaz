@@ -383,6 +383,7 @@ export const tr: Record<string, string> = {
   'Colors': 'Renkli',
   'Lesson list': 'Ders listesi',
   'Principal signature': 'Müdür imzası',
+  'Düzenbaz title at top': 'Üstte Düzenbaz yazısı',
   'hours/week': 'saat/hafta',
   'Tip: in the print dialog choose "Save as PDF" to get a PDF file. Each timetable is printed on its own page.': 'İpucu: PDF almak için yazdırma penceresinde "PDF olarak kaydet"i seçin. Her program ayrı sayfaya basılır.',
   'Generate a timetable first.': 'Önce ders programını dağıtın.',

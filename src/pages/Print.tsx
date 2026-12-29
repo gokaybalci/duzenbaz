@@ -71,6 +71,9 @@ export function PrintPage() {
   const title = `${p.school.name || t('Timetable')} – ${t(WHAT.find(w => w[0] === what)![1])}`
 
   const html = () => standaloneHtml(ref.current?.innerHTML ?? '', title)
+  // shortcut: stamped at render, not at print time; fine unless the page sits open for hours before printing.
+  const printedAt = new Date().toLocaleString(getLang() === 'tr' ? 'tr-TR' : 'en-GB', { dateStyle: 'short', timeStyle: 'short' })
+  const pageCss = `@page { @top-left { content: ${JSON.stringify(printedAt)}; font-size: 9px; color: #444; }${o.appTitle ? ` @top-center { content: ${JSON.stringify(document.title)}; font-size: 9px; color: #444; }` : ''} }`
 
   const opt = (k: keyof SheetOptions, label: string) => (
     <label className="check"><input type="checkbox" checked={o[k]} onChange={e => setO({ ...o, [k]: e.target.checked })} />{t(label)}</label>
@@ -78,6 +81,7 @@ export function PrintPage() {
 
   return (
     <div className="stack" style={{ gap: 16 }}>
+      <style>{pageCss}</style>
       <div className="page-head no-print">
         <PageTitle title={t('Print & share')} sub={t('Class, teacher and overview timetables')} />
         <button className="btn primary" disabled={!placed} onClick={() => window.print()}><Icon n="printer" /> {native ? t('Print') : t('Print / Save as PDF')}</button>
@@ -97,6 +101,7 @@ export function PrintPage() {
           {opt('colored', 'Colors')}
           {isEntity && opt('lessonList', 'Lesson list')}
           {isEntity && opt('signature', 'Principal signature')}
+          {opt('appTitle', 'Düzenbaz title at top')}
         </div>
         {choices.length > 0 && (
           <div className="row" style={{ maxHeight: 120, overflow: 'auto', gap: 4 }}>
